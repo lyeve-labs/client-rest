@@ -5,44 +5,18 @@ Typed fetch functions for the LyEve Core REST endpoints: the engine's
 under [API](#api). Plugin routes outside that table have no function here.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6.svg)](https://www.typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6.svg)](https://www.typescriptlang.org)
 
-```bash
-pnpm add @lyeve-labs/client @lyeve-labs/client-rest
-```
-
-```ts
-import { createClient } from "@lyeve-labs/client";
-import {
-  getSchemas,
-  listContent,
-  getWebhookHealth,
-} from "@lyeve-labs/client-rest";
-
-const client = createClient(fetch, { Authorization: "Bearer <token>" });
-
-const schemas = await getSchemas(client);
-const entries = await listContent("articles", client, 20);
-const health = await getWebhookHealth("webhook-id", client);
-```
-
-One function per endpoint. No SDK to learn. Just import and call.
-
----
-
-## What's in the box
-
-- **17 modules:** auth, schemas, content, users, API keys, permissions, webhooks,
-  incoming webhooks, plugins, search, logs, OAuth, entitlements, GDPR, API analytics,
-  tenants, GraphQL admin.
-- **Dependency injection:** every function takes an `HttpClient` after its required
-  arguments, so you control the transport.
-- **Typed responses:** return types match the API contract exactly. No `any`.
+Each endpoint is one function. Every function takes an `HttpClient` from
+`@lyeve-labs/client` after its required arguments, so you choose the
+transport. The return types follow the engine's JSON responses, and the
+package uses no `any`.
 
 ## Requirements
 
 - **Node 24** or newer
-- **[@lyeve-labs/client](https://www.npmjs.com/package/@lyeve-labs/client)** `>=0.2.1`
+- **[@lyeve-labs/client](https://www.npmjs.com/package/@lyeve-labs/client)** `>=0.4.0`, a peer dependency
+- A running LyEve engine and an admin account on it
 
 ## Install
 
@@ -52,24 +26,71 @@ pnpm add @lyeve-labs/client @lyeve-labs/client-rest
 # or yarn add @lyeve-labs/client @lyeve-labs/client-rest
 ```
 
+## Quick start
+
+1. Point a fetch function at the engine. The functions call paths such as
+   `/api/admin/schemas`, so the fetch you pass adds the host. The engine
+   serves `/api/admin/*` on port 3001 and `/api/v1/*` on port 3002, and this
+   one routes each path to its port. Behind a proxy that serves both under one
+   host, use that host for both.
+
+   ```ts
+   import { createClient } from "@lyeve-labs/client";
+   import { login, isMFAChallenge, getSchemas } from "@lyeve-labs/client-rest";
+
+   const ADMIN_API = "http://localhost:3001";
+   const CONTENT_API = "http://localhost:3002";
+
+   const engineFetch: typeof fetch = (path, init) => {
+     const url = String(path);
+     const base = url.startsWith("/api/admin/") ? ADMIN_API : CONTENT_API;
+     return fetch(new URL(url, base), init);
+   };
+   ```
+
+2. Sign in and build a client that sends the token. When the account has
+   MFA on, `login` answers with a challenge instead of a token. Finish it with
+   `mfaVerify(challenge_token, code, client)`.
+
+   ```ts
+   const auth = await login(
+     "you@example.com",
+     "your-password",
+     createClient(engineFetch),
+   );
+   if (isMFAChallenge(auth)) throw new Error("finish MFA with mfaVerify");
+
+   const client = createClient(engineFetch, {
+     Authorization: `Bearer ${auth.token}`,
+   });
+   ```
+
+3. Call any function with the client.
+
+   ```ts
+   const schemas = await getSchemas(client);
+   console.log(schemas.map((s) => s.name));
+   ```
+
+   You see the names of the content types on the engine, such as
+   `[ 'author', 'post' ]`. A wrong password throws an `ApiError` with
+   `status` 401, and too many sign-ins in a short time throw one with
+   `status` 429.
+
 ## Use
 
+These calls reuse the `client` from the quick start.
+
 ```ts
-import { createClient } from "@lyeve-labs/client";
 import {
-  getSchemas,
   upsertSchema,
   listContent,
   createContent,
+  listWebhooks,
   getWebhookHealth,
 } from "@lyeve-labs/client-rest";
 
-const client = createClient(fetch, {
-  Authorization: "Bearer <token>",
-});
-
-// Schemas
-const schemas = await getSchemas(client);
+// Create or update a content type.
 await upsertSchema(
   {
     name: "articles",
@@ -87,17 +108,21 @@ await upsertSchema(
   client,
 );
 
-// Content
+// Create an entry, then read the list.
+const article = await createContent("articles", { title: "Hello" }, client);
 const entries = await listContent("articles", client, 20);
 const titles = await listContent("articles", client, 20, 0, {
-  fields: ["title", "author"],
-  populate: ["author"],
+  fields: ["title"],
 });
-const article = await createContent("articles", { title: "Hello" }, client);
 
-// Webhooks
-const health = await getWebhookHealth("webhook-id", client);
+// Read the health of the first webhook.
+const [webhook] = await listWebhooks(client);
+if (webhook) console.log(await getWebhookHealth(webhook.id, client));
 ```
+
+`createContent` returns the stored entry, with an `id`, the `data` you sent
+and the `created_at` and `updated_at` timestamps. The `titles` list keeps only
+`title` in each entry's `data`.
 
 ## API
 
@@ -120,33 +145,61 @@ const health = await getWebhookHealth("webhook-id", client);
 | apianalytics      | getSummary, getEndpoints, getTenants, getMethods, getAgents, getTrend, getAnomalies                                                                                                                                                                                                          |
 | tenants           | listTenants, getTenant, createTenant, updateTenant, deleteTenant, archiveTenant, restoreTenant, archiveToColdStorage, listTenantArchives, restoreFromArchive                                                                                                                                 |
 | graphql-admin     | listPersistedQueries, getPersistedQuery, createPersistedQuery, deletePersistedQuery, togglePersistedQuery                                                                                                                                                                                    |
+| helpers           | isLegalHoldError, unwrapList, getList                                                                                                                                                                                                                                                        |
 
-Every function takes an `HttpClient` after its required arguments. Optional
-arguments follow it: `listContent(schema, client, limit, offset, options)`,
-`listContentCursor(schema, client, cursor, limit, options)`,
-`getContent(schema, id, client, options)`, `listDeliveries(id, client, limit)`,
-`rotateSecret(id, client, newSecret)`,
-`listTenants(client, limit, offset)`, `listDeadLetters(client, status, limit, offset)`,
-`searchLogs(client, params)`, `getLogVolume(client, window)` and
-`getRanking(client, schema)`.
+`isMFAChallenge` and the helpers take no client. `isLegalHoldError` tells
+whether a thrown error is the engine's 409 refusal for data under a legal
+hold. `unwrapList` turns a list response into an array, whether the engine
+sent a bare array, its `data` envelope or `null`. `getList` fetches a path and
+does the same.
+
+Optional arguments follow the client:
+
+- `listContent(schema, client, limit, offset, options)`, where `limit` is 25 and `offset` is 0 by default
+- `listContentCursor(schema, client, cursor, limit, options)`, where `limit` is 20 by default
+- `getContent(schema, id, client, options)`
+- `listDeliveries(id, client, limit)`, where `limit` is 50 by default
+- `rotateSecret(id, client, newSecret)`, which generates a secret when `newSecret` is left out
+- `listTenants(client, limit, offset)`
+- `listDeadLetters(client, status, limit, offset)`
+- `searchLogs(client, params)`
+- `getLogVolume(client, window)`, where `window` is `"1h"` by default
+- `getRanking(client, schema)`, where `schema` is `"*"`, the global default, when left out
+
+### Content read options
 
 The three content reads take `ContentReadOptions`:
 
 - `populate` names relation fields to resolve inline. Dot notation nests (`author.avatar`), and `*` is every relation at that level.
 - `depth` resolves every relation down to that many levels.
 - `locale` serves entries in a language when the localization plugin is on, ahead of the Accept-Language header, and each entry served in a locale carries `resolved_locale`. A malformed tag is refused with 400.
-- `fields` narrows each entry's `data` to the named fields. A field the caller cannot read is refused with 400. An engine that predates `fields` ignores it and returns every field.
+- `fields` narrows each entry's `data` to the named fields. A field the content type does not have, or one the caller cannot read, is refused with 400. An engine that predates `fields` ignores it and returns every field.
 
-`listContent` takes `ContentListOptions`, which adds `filters`: each keeps the entries whose column equals the value, as in `{ filters: { author_id: "..." } }`. The comparison follows the column's collation, so a text match on MySQL or SQL Server ignores case, and a relation is filtered by its column. A column the content type does not have is refused with 400. A column the caller cannot read is refused with 403, and so is a `_status` other than `published` from a caller who cannot read drafts. The cursor read takes no filters.
+`listContent` takes `ContentListOptions`, which adds `filters`. Each filter
+keeps the entries whose column equals the value, as in
+`{ filters: { author_id: "..." } }`.
+
+- The comparison follows the column's collation, so a text match ignores case on MySQL and SQL Server but not on Postgres.
+- A relation is filtered by its column.
+- A column the content type does not have is refused with 400.
+- A column the caller cannot read is refused with 403, and so is a `_status` other than `published` from a caller who cannot read drafts.
+
+The cursor read takes no filters.
 
 ## Local development
 
+Development runs on Node 26.12.1 and pnpm 11.25.0, the versions `mise.toml`
+and the `packageManager` field pin.
+
 ```bash
-pnpm install            # install dependencies
-pnpm test               # run unit tests
-pnpm check              # type-check
-pnpm build              # tsup + publint -> dist/
+pnpm install        # install dependencies
+pnpm check          # type-check
+pnpm test           # run the vitest suite
+pnpm format:check   # check formatting with prettier
+pnpm build          # check the version, then tsup and publint write dist/
 ```
+
+CI runs the last four on every push and pull request to `main` and `dev`.
 
 ## Project layout
 
@@ -161,15 +214,17 @@ src/
   permissions.ts      # RBAC permissions
   webhooks.ts         # webhooks, deliveries, dead letters
   incoming-webhooks.ts
-  plugins.ts          # plugin status, config, migrations
+  plugins.ts          # plugin status and config
   search.ts           # full-text search
   logs.ts             # log querying
   oauth.ts            # OAuth providers
   entitlements.ts     # license entitlements
   gdpr.ts             # data export/erasure
+  legal-hold.ts       # the legal hold refusal
   apianalytics.ts     # API usage analytics
   tenants.ts          # tenant lifecycle
   graphql-admin.ts    # persisted queries
+  envelope.ts         # list envelope helpers
 tests/                # vitest test suite
 ```
 
@@ -181,8 +236,10 @@ Every release is logged in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Contributing
 
-Bug reports and feature requests are welcome. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the development setup and conventions.
+Bug reports and feature requests are welcome. Work starts from `dev`: cut your
+branch from `dev` and open the pull request back into `dev`. The `main` branch
+holds the tagged releases. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
+setup and conventions.
 
 ## License
 
