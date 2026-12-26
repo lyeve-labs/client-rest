@@ -53,6 +53,47 @@ export interface ContentListOptions extends ContentReadOptions {
   filters?: Record<string, string>;
 }
 
+/** Options for aggregateContent. */
+export interface ContentAggregateOptions {
+  /**
+   * The field to count each value of: a text field with options, a boolean
+   * field or a belongs_to relation. Any other field is refused with 422, and
+   * one the caller cannot read with 403.
+   */
+  groupBy?: string;
+  /** Count only the entries listContent returns for the same filters. */
+  filters?: ContentListOptions["filters"];
+}
+
+/** The entries that hold one value of the grouped field. */
+export interface ContentGroup {
+  /**
+   * The option, true or false, or the related entry's id. Null counts the
+   * entries with no value.
+   */
+  value: string | boolean | null;
+  count: number;
+}
+
+export interface ContentCounts {
+  /** Every entry that matches, the ones in groups left out included. */
+  count: number;
+  /** The largest count first. Empty when no groupBy is sent. */
+  groups: ContentGroup[];
+  /** True when the entries hold more values than groups lists. */
+  more: boolean;
+}
+
+function withFilters(
+  params: URLSearchParams,
+  filters: ContentListOptions["filters"],
+): URLSearchParams {
+  for (const [field, value] of Object.entries(filters ?? {})) {
+    params.set(`filters[${field}]`, value);
+  }
+  return params;
+}
+
 function withReadOptions(
   params: URLSearchParams,
   options: ContentReadOptions,
@@ -90,9 +131,7 @@ export function listContent(
     limit: String(limit),
     offset: String(offset),
   });
-  for (const [field, value] of Object.entries(options.filters ?? {})) {
-    params.set(`filters[${field}]`, value);
-  }
+  withFilters(params, options.filters);
   withReadOptions(params, options);
   return client.get<Content[]>(
     `/api/v1/content/${encodeURIComponent(schemaName)}?${params}`,
@@ -116,6 +155,23 @@ export async function listContentCursor(
     `/api/v1/content/${encodeURIComponent(schemaName)}/cursor?${params}`,
   );
   return { items: page.data ?? [], next_cursor: page.next_cursor };
+}
+
+/**
+ * GET /api/v1/content/{schema}/aggregate: the number of entries listContent
+ * reaches over all its pages, and with groupBy the number for each value.
+ */
+export function aggregateContent(
+  schemaName: string,
+  client: HttpClient,
+  options: ContentAggregateOptions = {},
+): Promise<ContentCounts> {
+  const params = new URLSearchParams();
+  if (options.groupBy) params.set("group_by", options.groupBy);
+  const query = withFilters(params, options.filters).toString();
+  return client.get<ContentCounts>(
+    `/api/v1/content/${encodeURIComponent(schemaName)}/aggregate${query ? `?${query}` : ""}`,
+  );
 }
 
 /** GET /api/v1/content/{schema}/{id} - single entry. */

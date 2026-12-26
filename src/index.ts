@@ -182,8 +182,12 @@ export {
   listContentRelations,
   setContentRelations,
   listContentCursor,
+  aggregateContent,
 } from "./content.js";
 export type {
+  ContentAggregateOptions,
+  ContentCounts,
+  ContentGroup,
   ContentListOptions,
   ContentReadOptions,
   ContentRevision,

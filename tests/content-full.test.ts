@@ -14,6 +14,7 @@ import {
   listContentRelations,
   setContentRelations,
   listContentCursor,
+  aggregateContent,
 } from "../src/index.js";
 
 function mkClient(body: unknown = {}, status = 200) {
@@ -331,5 +332,38 @@ describe("REST content - read options", () => {
       "/api/v1/content/articles?limit=25&offset=0",
     );
     expect(fetchFn.mock.calls[2][0]).toBe("/api/v1/content/articles/e1");
+  });
+});
+
+describe("REST content - counts", () => {
+  it("aggregateContent sends group_by and each filter to the aggregate route", async () => {
+    const answer = {
+      count: 7,
+      groups: [
+        { value: "open", count: 5 },
+        { value: null, count: 2 },
+      ],
+      more: false,
+    };
+    const { client, fetchFn } = mkClient(answer);
+    const counts = await aggregateContent("my assets", client, {
+      groupBy: "status",
+      filters: { site_id: "s1", _status: "published" },
+    });
+    expect(counts).toEqual(answer);
+    const url = new URL(fetchFn.mock.calls[0][0], "http://engine");
+    expect(url.pathname).toBe("/api/v1/content/my%20assets/aggregate");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      group_by: "status",
+      "filters[site_id]": "s1",
+      "filters[_status]": "published",
+    });
+    expect(fetchFn.mock.calls[0][1].method).toBe("GET");
+  });
+
+  it("aggregateContent without options sends no query", async () => {
+    const { client, fetchFn } = mkClient({ count: 0, groups: [], more: false });
+    await aggregateContent("assets", client);
+    expect(fetchFn.mock.calls[0][0]).toBe("/api/v1/content/assets/aggregate");
   });
 });
