@@ -56,6 +56,54 @@ describe("REST permissions", () => {
     expect(JSON.parse(String(fetchFn.mock.calls[0][1].body))).toEqual(input);
   });
 
+  it("listPermissions keeps a rule's row_condition", async () => {
+    const { client } = mkClient([
+      {
+        id: "p3",
+        role: "author",
+        schema_name: "articles",
+        actions: ["read", "update"],
+        field_mask: [],
+        row_condition: { _owner: ["@me"] },
+      },
+    ]);
+    const [rule] = await listPermissions(client);
+    expect(rule.row_condition).toEqual({ _owner: ["@me"] });
+  });
+
+  const authorRule = {
+    role: "author",
+    schema_name: "articles",
+    actions: ["read", "update"],
+    field_mask: [],
+  };
+
+  it.each([
+    ["a condition", { _owner: ["@me"], magazine: ["@parent"] }],
+    ["null", null],
+  ])("upsertPermission sends row_condition set to %s", async (_name, value) => {
+    const { client, fetchFn } = mkClient();
+    await upsertPermission({ ...authorRule, row_condition: value }, client);
+    expect(JSON.parse(String(fetchFn.mock.calls[0][1].body))).toEqual({
+      ...authorRule,
+      row_condition: value,
+    });
+  });
+
+  it.each([
+    ["left out", authorRule],
+    ["undefined", { ...authorRule, row_condition: undefined }],
+  ])(
+    "upsertPermission sends no row_condition when %s",
+    async (_name, input) => {
+      const { client, fetchFn } = mkClient();
+      await upsertPermission(input, client);
+      expect(
+        JSON.parse(String(fetchFn.mock.calls[0][1].body)),
+      ).not.toHaveProperty("row_condition");
+    },
+  );
+
   it("deletePermission DELETEs /api/admin/permissions/{id}", async () => {
     const { client, fetchFn } = mkClient(undefined, 204);
     await deletePermission("p1", client);

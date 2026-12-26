@@ -42,6 +42,7 @@ export {
   upsertPermission,
   deletePermission,
 } from "./permissions.js";
+export type { PermissionRule } from "./permissions.js";
 
 export {
   listWebhooks,
