@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `listContent`, `listContentCursor` and `getContent` take `ContentReadOptions` as a last argument: `populate`, `depth`, `locale` and `fields`. Every existing call sends the same request it did.
 - `listContent` takes `filters` in `ContentListOptions`, sent as `filters[column]=value`, each keeping the entries whose column equals the value by the column's collation.
 - `listPermissions` and `upsertPermission` return `PermissionRule`, a `Permission` with `row_condition`, and `upsertPermission` takes `row_condition`. Null removes the condition. An engine that enforces conditions on staff roles refuses a save that leaves the key out while the stored rule has one.
+- `aggregateContent` counts the entries of a content type, and with `groupBy` the entries for each value of one field. It takes the `filters` that `listContent` takes and returns `ContentCounts`. It needs an engine that serves `GET /api/v1/content/{schema}/aggregate`.
 
 ### Removed
 

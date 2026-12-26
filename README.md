@@ -130,7 +130,7 @@ and the `created_at` and `updated_at` timestamps. The `titles` list keeps only
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | auth              | getSetupStatus, setup, login, mfaVerify, logout, getMe, isMFAChallenge                                                                                                                                                                                                                       |
 | schemas           | getSchemas, getSchema, upsertSchema, deleteSchema, getSchemaStats                                                                                                                                                                                                                            |
-| content           | listContent, getContent, createContent, updateContent, deleteContent, bulkCreateContent, publishContent, unpublishContent, listContentRevisions, restoreContentRevision, listContentRelations, setContentRelations, listContentCursor                                                        |
+| content           | listContent, getContent, createContent, updateContent, deleteContent, bulkCreateContent, publishContent, unpublishContent, listContentRevisions, restoreContentRevision, listContentRelations, setContentRelations, listContentCursor, aggregateContent                                      |
 | users             | getUsers, createUser, updateUserRoles, deleteUser                                                                                                                                                                                                                                            |
 | apikeys           | listAPIKeys, createAPIKey, revokeAPIKey, deleteAPIKey                                                                                                                                                                                                                                        |
 | permissions       | listPermissions, upsertPermission, deletePermission                                                                                                                                                                                                                                          |
@@ -157,6 +157,7 @@ Optional arguments follow the client:
 
 - `listContent(schema, client, limit, offset, options)`, where `limit` is 25 and `offset` is 0 by default
 - `listContentCursor(schema, client, cursor, limit, options)`, where `limit` is 20 by default
+- `aggregateContent(schema, client, options)`
 - `getContent(schema, id, client, options)`
 - `listDeliveries(id, client, limit)`, where `limit` is 50 by default
 - `rotateSecret(id, client, newSecret)`, which generates a secret when `newSecret` is left out
@@ -185,6 +186,23 @@ keeps the entries whose column equals the value, as in
 - A column the caller cannot read is refused with 403, and so is a `_status` other than `published` from a caller who cannot read drafts.
 
 The cursor read takes no filters.
+
+### Content counts
+
+`aggregateContent` counts the entries `listContent` returns over all its pages
+for the same `filters`. With `groupBy` it also counts the entries for each
+value of one field:
+
+```ts
+const { count, groups, more } = await aggregateContent("assets", client, {
+  groupBy: "status",
+});
+```
+
+- `groupBy` takes a text field with options, a boolean field or a `belongs_to` relation. Any other field is refused with 422, and one the caller cannot read with 403.
+- `groups` lists the largest count first. A `value` of `null` counts the entries with no value.
+- `more` is true when the entries hold more values than the 200 that `groups` lists.
+- The call needs an engine that serves `GET /api/v1/content/{schema}/aggregate`.
 
 ## Local development
 

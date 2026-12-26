@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  ContentCounts,
   LogLevelSnapshot,
   PermissionRule,
   SetupStatus,
@@ -31,5 +32,15 @@ describe("PermissionRule", () => {
     expectTypeOf<
       Parameters<typeof upsertPermission>[0]["row_condition"]
     >().toEqualTypeOf<Condition>();
+  });
+});
+
+describe("ContentCounts", () => {
+  it("carries the whole count, the groups and whether more exist", () => {
+    expectTypeOf<ContentCounts>().toEqualTypeOf<{
+      count: number;
+      groups: { value: string | boolean | null; count: number }[];
+      more: boolean;
+    }>();
   });
 });
