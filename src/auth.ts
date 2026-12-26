@@ -83,6 +83,13 @@ export function logout(client: HttpClient): Promise<void> {
   return client.post("/api/admin/auth/logout", {});
 }
 
+/**
+ * Returns the signed-in account. Its `tenant_id` is the tenant this request
+ * acts in. For a super admin that can differ from the account's own, because
+ * the `X-Tenant-ID` header picks it. With no header the token's tenant
+ * decides, and a token that names none falls back to the address or the
+ * install's only tenant. Older engines leave the field out.
+ */
 export function getMe(client: HttpClient): Promise<User> {
   return client.get("/api/admin/auth/me");
 }
