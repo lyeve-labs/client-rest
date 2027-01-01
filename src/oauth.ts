@@ -12,9 +12,10 @@ export async function listOAuthProviders(
 /**
  * POST /api/admin/oauth-providers: adds a provider people sign in with.
  *
- * A current engine asks the person at the session to confirm, and
- * `confirmation` is the answer. It refuses an API key or an admin token,
- * because no person is there to answer.
+ * An engine that asks the person at the session to confirm takes the answer
+ * from `confirmation`. Engine 0.70 and older do not ask and refuse the field
+ * with a 400, so leave it out there. An API key or an admin token cannot make
+ * this call, because no person is there to answer.
  */
 export async function createOAuthProvider(
   data: Omit<OAuthProvider, "id" | "created_at" | "updated_at"> & {
@@ -32,9 +33,10 @@ export async function createOAuthProvider(
 /**
  * PUT /api/admin/oauth-providers/{id}: changes a provider.
  *
- * A current engine asks the person at the session to confirm, and
- * `confirmation` is the answer. It refuses an API key or an admin token,
- * because no person is there to answer.
+ * An engine that asks the person at the session to confirm takes the answer
+ * from `confirmation`. Engine 0.70 and older do not ask and refuse the field
+ * with a 400, so leave it out there. An API key or an admin token cannot make
+ * this call, because no person is there to answer.
  */
 export async function updateOAuthProvider(
   id: string,

@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `listContent` takes `filters` in `ContentListOptions`, sent as `filters[column]=value`, each keeping the entries whose column equals the value by the column's collation.
 - `listPermissions` and `upsertPermission` return `PermissionRule`, a `Permission` with `row_condition`, and `upsertPermission` takes `row_condition`. Null removes the condition. An engine that enforces conditions on staff roles refuses a save that leaves the key out while the stored rule has one.
 - `aggregateContent` counts the entries of a content type, and with `groupBy` the entries for each value of one field. It takes the `filters` that `listContent` takes and returns `ContentCounts`. It needs an engine that serves `GET /api/v1/content/{schema}/aggregate`.
-- `deleteTenant`, `restoreTenant`, `restoreFromArchive`, `createAPIKey`, `createUser`, `updateUserRoles`, `createOAuthProvider` and `updateOAuthProvider` take a `Confirmation` as a last argument: the caller's current authenticator code, or their own password. The engine asks for it before these changes and refused every call with a 403, because the client had no way to send it. A call without one sends the same request it did.
+- `deleteTenant`, `restoreTenant`, `restoreFromArchive`, `createAPIKey`, `createUser`, `updateUserRoles`, `createOAuthProvider` and `updateOAuthProvider` take a `Confirmation` as a last argument: the caller's current authenticator code, or their own password. An engine that asks for it refused the call with a 403, because the client had no way to send it. A call without one sends the same request it did.
 
 ### Removed
 

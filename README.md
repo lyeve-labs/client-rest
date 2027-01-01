@@ -170,9 +170,9 @@ Optional arguments follow the client:
 
 ### Confirmed changes
 
-The engine asks the person at the session for an authenticator code or a
-password before some changes. These functions take the answer as
-`Confirmation`, their last argument:
+Before some changes the engine asks the person at the session for an
+authenticator code or a password. Which changes depends on its version. These
+functions take the answer as `Confirmation`, their last argument:
 
 - `deleteTenant`, `restoreTenant` and `restoreFromArchive`
 - `createAPIKey`
@@ -184,11 +184,12 @@ await deleteTenant(id, client, { mfa_code: "123456" });
 await restoreTenant(id, client, { current_password: password });
 ```
 
-- An account with an authenticator app answers with `mfa_code`, and one without answers with `current_password`.
+- An account with an authenticator app answers with `mfa_code`, and one with no second factor answers with `current_password`. An account with only a passkey, or with no password, cannot confirm.
 - A change the engine asks about and gets no answer for throws an `ApiError` with `status` 403, whose message says which of the two it needs.
 - A wrong answer is a 403 too. Too many of them answer 429 for a while.
 - An API key or an admin token cannot make these changes, because no person is there to answer.
-- Leave the argument out on an engine that does not ask. An older engine refuses a field it does not know.
+- An engine that does not ask may refuse the answer as a field it does not know. Call without it first, and on a 403 that asks, call again with the answer.
+- Do not send a code through `createRetryFetch` from `@lyeve-labs/client`. Each code is accepted once, so a repeat answers 403 and hides the first error.
 
 ### Content read options
 
