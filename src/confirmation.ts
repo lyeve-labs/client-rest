@@ -2,8 +2,8 @@
  * The answer a signed-in person gives when the engine asks who is at the
  * session before a sensitive change. An account with an authenticator app
  * answers with `mfa_code`, and one with no second factor answers with
- * `current_password`. An account with only a passkey, or with no password,
- * cannot confirm.
+ * `current_password`. Without an authenticator app, an account that has a
+ * passkey or no password cannot confirm.
  *
  * A call left without one sends nothing extra, because an older engine
  * refuses a field it does not know. An engine that asks refuses that call

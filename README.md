@@ -184,7 +184,7 @@ await deleteTenant(id, client, { mfa_code: "123456" });
 await restoreTenant(id, client, { current_password: password });
 ```
 
-- An account with an authenticator app answers with `mfa_code`, and one with no second factor answers with `current_password`. An account with only a passkey, or with no password, cannot confirm.
+- An account with an authenticator app answers with `mfa_code`, and one with no second factor answers with `current_password`. Without an authenticator app, an account that has a passkey or no password cannot confirm.
 - A change the engine asks about and gets no answer for throws an `ApiError` with `status` 403, whose message says which of the two it needs.
 - A wrong answer is a 403 too. Too many of them answer 429 for a while.
 - An API key or an admin token cannot make these changes, because no person is there to answer.
