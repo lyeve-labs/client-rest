@@ -1,4 +1,5 @@
 import type { HttpClient } from "@lyeve-labs/client";
+import { type Confirmation, confirmationFields } from "./confirmation.js";
 
 // Types
 
@@ -87,9 +88,25 @@ export function updateTenant(
   );
 }
 
-/** DELETE /api/admin/tenants/{id} - delete a tenant. Requires super_admin. */
-export function deleteTenant(id: string, client: HttpClient): Promise<void> {
-  return client.delete<void>(`/api/admin/tenants/${encodeURIComponent(id)}`);
+/**
+ * DELETE /api/admin/tenants/{id} - delete a tenant. Requires super_admin.
+ *
+ * The engine asks the person at the session to confirm, and `confirmation`
+ * is the answer. An API key or an admin token cannot make this call, because
+ * no person is there to answer.
+ */
+export function deleteTenant(
+  id: string,
+  client: HttpClient,
+  confirmation?: Confirmation,
+): Promise<void> {
+  const answer = confirmationFields(confirmation, "password");
+  return client.delete<void>(
+    `/api/admin/tenants/${encodeURIComponent(id)}`,
+    Object.keys(answer).length > 0
+      ? { body: JSON.stringify(answer) }
+      : undefined,
+  );
 }
 
 // Lifecycle
@@ -102,11 +119,22 @@ export function archiveTenant(id: string, client: HttpClient): Promise<Tenant> {
   );
 }
 
-/** POST /api/admin/tenants/{id}/restore: un-archive a tenant. Requires super_admin. */
-export function restoreTenant(id: string, client: HttpClient): Promise<Tenant> {
+/**
+ * POST /api/admin/tenants/{id}/restore: un-archive a tenant. Requires super_admin.
+ *
+ * An engine that asks the person at the session to confirm takes the answer
+ * from `confirmation`. An older one restores without asking and ignores it.
+ * An API key or an admin token cannot make this call, because no person is
+ * there to answer.
+ */
+export function restoreTenant(
+  id: string,
+  client: HttpClient,
+  confirmation?: Confirmation,
+): Promise<Tenant> {
   return client.post<Tenant>(
     `/api/admin/tenants/${encodeURIComponent(id)}/restore`,
-    {},
+    confirmationFields(confirmation, "password"),
   );
 }
 
@@ -131,14 +159,22 @@ export function listTenantArchives(
   );
 }
 
-/** POST /api/admin/tenants/{id}/archives/{archiveId}/restore: restore from cold storage. */
+/**
+ * POST /api/admin/tenants/{id}/archives/{archiveId}/restore: restore from cold storage.
+ *
+ * An engine that asks the person at the session to confirm takes the answer
+ * from `confirmation`. An older one restores without asking and ignores it.
+ * An API key or an admin token cannot make this call, because no person is
+ * there to answer.
+ */
 export function restoreFromArchive(
   id: string,
   archiveId: string,
   client: HttpClient,
+  confirmation?: Confirmation,
 ): Promise<Tenant> {
   return client.post<Tenant>(
     `/api/admin/tenants/${encodeURIComponent(id)}/archives/${encodeURIComponent(archiveId)}/restore`,
-    {},
+    confirmationFields(confirmation, "password"),
   );
 }

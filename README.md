@@ -166,6 +166,30 @@ Optional arguments follow the client:
 - `searchLogs(client, params)`
 - `getLogVolume(client, window)`, where `window` is `"1h"` by default
 - `getRanking(client, schema)`, where `schema` is `"*"`, the global default, when left out
+- `deleteTenant(id, client, confirmation)`, and the same last argument on the calls under [Confirmed changes](#confirmed-changes)
+
+### Confirmed changes
+
+Before some changes the engine asks the person at the session for an
+authenticator code or a password. Which changes depends on its version. These
+functions take the answer as `Confirmation`, their last argument:
+
+- `deleteTenant`, `restoreTenant` and `restoreFromArchive`
+- `createAPIKey`
+- `createUser` and `updateUserRoles`, when they grant `super_admin`
+- `createOAuthProvider` and `updateOAuthProvider`
+
+```ts
+await deleteTenant(id, client, { mfa_code: "123456" });
+await restoreTenant(id, client, { current_password: password });
+```
+
+- An account with an authenticator app answers with `mfa_code`, and one with no second factor answers with `current_password`. Without an authenticator app, an account that has a passkey or no password cannot confirm.
+- A change the engine asks about and gets no answer for throws an `ApiError` with `status` 403, whose message says which of the two it needs.
+- A wrong answer is a 403 too. Too many of them answer 429 for a while.
+- An API key or an admin token cannot make these changes, because no person is there to answer.
+- An engine that does not ask may refuse the answer as a field it does not know. Call without it first, and on a 403 that asks, call again with the answer.
+- Do not send a code through `createRetryFetch` from `@lyeve-labs/client`. Each code is accepted once, so a repeat answers 403 and hides the first error.
 
 ### Content read options
 
@@ -229,6 +253,7 @@ src/
   content.ts          # content CRUD, revisions, relations
   users.ts            # user management
   apikeys.ts          # API key lifecycle
+  confirmation.ts     # the answer a sensitive change asks for
   permissions.ts      # RBAC permissions
   webhooks.ts         # webhooks, deliveries, dead letters
   incoming-webhooks.ts
