@@ -19,6 +19,9 @@ export type {
   TokenResponse,
 } from "./auth.js";
 
+// The answer to the engine's question before a sensitive change.
+export type { Confirmation } from "./confirmation.js";
+
 export {
   getSchemas,
   getSchema,
